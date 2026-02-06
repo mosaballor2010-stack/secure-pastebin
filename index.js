@@ -48,20 +48,18 @@ app.post('/api/save', async (req, res) => {
 app.get('/api/get/:id', async (req, res) => {
   try {
     const id = req.params.id;
-    const paste = await Paste.findOne({ pasteId: id });
+    const paste = await Paste.findOneAndDelete({ pasteId: id });
 
     if (!paste) {
-      return res.status(404).json({ error: "Not found or expired" });
-    }
-
-    if (paste.burn) {
-      await Paste.deleteOne({ pasteId: id });
+      return res.status(404).json({ error: "Link not found or already destroyed" });
     }
 
     res.json({ content: paste.content });
+    
   } catch (error) {
-    res.status(500).json({ error: "Error" });
+    res.status(500).json({ error: "Internal server error" });
   }
 });
+
 
 app.listen(3000, () => console.log("Server running on port 3000"));
