@@ -1,9 +1,11 @@
-FROM node:18
+FROM node:18-slim
 
-WORKDIR /app
+WORKDIR /usr/src/app
 
-COPY package*.json ./
-RUN npm install
+COPY package.json ./
+COPY package-lock.json ./
+
+RUN npm install --production
 
 COPY . .
 

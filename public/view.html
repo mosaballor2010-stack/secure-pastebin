@@ -1,0 +1,76 @@
+<script>
+    let isRequestProcessed = false;
+
+    async function recoverPlaintext(cipher64, secretKey64) {
+        const combinedBuffer = new Uint8Array(atob(cipher64).split("").map(function(char) {
+            return char.charCodeAt(0);
+        }));
+        const rawKey = new Uint8Array(atob(secretKey64).split("").map(function(char) {
+            return char.charCodeAt(0);
+        }));
+        
+        const ivPart = combinedBuffer.slice(0, 12);
+        const actualEncryptedData = combinedBuffer.slice(12);
+
+        const decryptionKey = await window.crypto.subtle.importKey(
+            "raw", 
+            rawKey, 
+            { name: "AES-GCM" }, 
+            false, 
+            ["decrypt"]
+        );
+
+        const decryptedBuffer = await window.crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: ivPart }, 
+            decryptionKey, 
+            actualEncryptedData
+        );
+
+        return new TextDecoder().decode(decryptedBuffer);
+    }
+
+    async function handlePageLoad() {
+        if (isRequestProcessed) return; 
+        isRequestProcessed = true;
+
+        const queryStrings = new URLSearchParams(window.location.search);
+        const noteUid = queryStrings.get("id"); 
+        const keyFromHash = window.location.hash.substring(1); 
+
+        if (!noteUid || !keyFromHash) {
+            document.getElementById("status").innerText = "URL is missing parameters!";
+            return;
+        }
+
+        console.log("Requesting data for UID:", noteUid); 
+
+        try {
+            const apiFetch = await fetch("/api/get/" + noteUid);
+            const dataResult = await apiFetch.json();
+
+            if (dataResult.error) {
+                document.getElementById("status").innerText = "This message is no longer available.";
+                return;
+            }
+
+            const decryptedContent = await recoverPlaintext(dataResult.content, keyFromHash);
+
+            const statusLabel = document.getElementById("status");
+            if (statusLabel) statusLabel.style.display = 'none';
+            
+            const contentBox = document.getElementById("message-area");
+            const textContainer = document.getElementById("decrypted-text");
+            
+            if (contentBox) contentBox.classList.remove("hidden");
+            if (textContainer) textContainer.innerText = decryptedContent;
+
+            console.log("Decryption complete.");
+        } catch (err) {
+            document.getElementById("status").innerText = "Could not decrypt the message.";
+            console.error("Fetch/Decrypt Error:", err);
+        }
+    }
+
+    // Using a more standard listener
+    window.addEventListener('load', handlePageLoad);
+</script>

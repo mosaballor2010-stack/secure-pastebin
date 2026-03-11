@@ -1,22 +1,25 @@
-version: '3.8'
+version: '3.9'
 
 services:
-  mongodb:
+  db_storage:
     image: mongo:latest
+    container_name: pastebin_db
     ports:
       - "27017:27017"
     volumes:
-      - mongo-data:/data/db
+      - my_local_data:/data/db
+    restart: always
 
-  app:
+  web_server:
     build: .
+    container_name: pastebin_web
     ports:
       - "3000:3000"
     depends_on:
-      - mongodb
+      - db_storage
     environment:
-      - MONGO_URI=mongodb://mongodb:27017/securepaste
+      - MONGO_URI=mongodb://db_storage:27017/securepaste
+    restart: on-failure
 
 volumes:
-  mongo-data:
-
+  my_local_data:
